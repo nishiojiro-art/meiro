@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ネズミとチーズの迷路あそび</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'M PLUS Rounded 1c', sans-serif;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 50%, #fde68a 100%);
+    }
+
+    .btn-3d {
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.15) !important;
+    }
+
+    @keyframes popBounce {
+      0% { transform: scale(0.6) translateY(10px); opacity: 0; }
+      70% { transform: scale(1.06) translateY(-3px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .speech-pop {
+      animation: popBounce 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px) rotate(-3deg); }
+      50% { transform: translateY(-8px) rotate(3deg); }
+    }
+    .float-anim {
+      animation: floatSlow 2.4s ease-in-out infinite;
+    }
+
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-between p-2 sm:p-4 text-amber-950 overflow-x-hidden">
+
+  <!-- ================= 1. メイン迷路画面 ================= -->
+  <div id="game-screen" class="w-full max-w-5xl flex flex-col items-center gap-2 sm:gap-3 my-auto">
+
+    <!-- ヘッダー -->
+    <header class="w-full flex flex-wrap items-center justify-between gap-2 bg-white/95 px-3 sm:px-4 py-2 rounded-3xl shadow-md border-2 border-amber-300">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl sm:text-3xl">🐭</span>
+        <h1 class="text-base sm:text-xl font-extrabold text-amber-800">チーズをめざせ！めいろ</h1>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-test-squeak" type="button"
+          class="btn-3d bg-pink-100 hover:bg-pink-200 text-pink-800 font-extrabold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-full border-2 border-pink-300 shadow-[0_3px_0_#f9a8d4]">
+          🐭 チュー！
+        </button>
+        <button id="btn-sound-toggle" type="button"
+          class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-full border-2 border-amber-300 shadow-[0_3px_0_#fcd34d]">
+          🔊 おと ON
+        </button>
+        <button id="btn-export" type="button"
+          class="btn-3d bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-full border-2 border-indigo-700 shadow-[0_3px_0_#3730a3] flex items-center gap-1">
+          <span>💾</span>
+          <span>エクスポート</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 難易度スイッチ（A：やさしい、B：ふつう、C：むずかしい）＆ タイマー -->
+    <section class="w-full bg-white/95 rounded-3xl p-2.5 sm:p-3 shadow-md border-2 border-amber-300 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto justify-center" role="group" aria-label="むずかしさ">
+        <button id="diff-A" type="button"
+          class="btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-emerald-400 text-white border-emerald-600 shadow-[0_4px_0_#059669]">
+          A：やさしい
+        </button>
+        <button id="diff-B" type="button"
+          class="btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-amber-100 text-amber-800 border-amber-300 shadow-[0_4px_0_#fcd34d]">
+          B：ふつう
+        </button>
+        <button id="diff-C" type="button"
+          class="btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-rose-100 text-rose-800 border-rose-300 shadow-[0_4px_0_#fda4af]">
+          C：むずかしい
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto px-1">
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-1 flex items-center gap-1.5">
+          <span class="text-lg">⏱️</span>
+          <span id="timer-display" class="font-extrabold text-base sm:text-lg text-amber-900 tabular-nums">00:00</span>
+        </div>
+        <button id="btn-new-maze" type="button"
+          class="btn-3d bg-sky-400 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm px-3 py-2 rounded-2xl border-2 border-sky-600 shadow-[0_4px_0_#0284c7]">
+          🔄 あたらしいめいろ
+        </button>
+      </div>
+    </section>
+
+    <!-- 迷路エリア -->
+    <main class="relative w-full flex flex-col items-center justify-center">
+      <!-- セリフ吹き出し -->
+      <div id="speech-bubble" class="hidden absolute top-3 z-20 bg-white/95 border-4 border-pink-400 text-pink-600 font-extrabold text-base sm:text-xl px-4 py-2 rounded-full shadow-xl pointer-events-none">
+        <span id="speech-text">Good taste!</span>
+      </div>
+
+      <!-- キャンバス枠 -->
+      <div id="canvas-wrapper" class="w-full max-w-[min(94vw,68vh,760px)] aspect-square bg-white rounded-3xl p-2 sm:p-3 shadow-xl border-4 border-amber-400 flex items-center justify-center relative overflow-hidden">
+        <canvas id="maze-canvas" class="w-full h-full rounded-2xl"></canvas>
+
+        <!-- 初回音声ロック確実解除用スタートオーバーレイ -->
+        <div id="start-overlay" class="absolute inset-0 z-30 bg-amber-950/35 backdrop-blur-[2px] flex flex-col items-center justify-center p-4 text-center">
+          <button id="btn-start-play" type="button"
+            class="btn-3d bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-400 hover:to-amber-600 text-amber-950 font-extrabold text-xl sm:text-2xl px-7 py-4 rounded-full border-4 border-white shadow-[0_6px_0_#b45309] flex items-center gap-2.5">
+            <span class="text-3xl">🐭</span>
+            <span>スタート！</span>
+          </button>
+          <p class="mt-3 text-xs sm:text-sm font-extrabold text-white bg-amber-900/80 px-3.5 py-1 rounded-full">
+            タップすると おと と えいご が でるよ！
+          </p>
+        </div>
+      </div>
+
+      <p id="guide-hint" class="mt-1.5 text-xs sm:text-sm font-bold text-amber-900 bg-white/85 px-3 py-1 rounded-full shadow-sm text-center">
+        🐭 ゆびで なぞるか、したの ボタンで チーズ🧀へ すすもう！
+      </p>
+    </main>
+
+    <!-- 大きな十字操作ボタン -->
+    <footer class="w-full max-w-xs grid grid-cols-3 gap-2 pb-1">
+      <div></div>
+      <button id="ctrl-up" type="button" aria-label="うえ"
+        class="btn-3d bg-orange-400 hover:bg-orange-500 text-white text-2xl sm:text-3xl font-extrabold py-2.5 sm:py-3 rounded-2xl border-2 border-orange-600 shadow-[0_5px_0_#c2410c] flex items-center justify-center">
+        ▲
+      </button>
+      <div></div>
+
+      <button id="ctrl-left" type="button" aria-label="ひだり"
+        class="btn-3d bg-orange-400 hover:bg-orange-500 text-white text-2xl sm:text-3xl font-extrabold py-2.5 sm:py-3 rounded-2xl border-2 border-orange-600 shadow-[0_5px_0_#c2410c] flex items-center justify-center">
+        ◀
+      </button>
+      <button id="ctrl-down" type="button" aria-label="した"
+        class="btn-3d bg-orange-400 hover:bg-orange-500 text-white text-2xl sm:text-3xl font-extrabold py-2.5 sm:py-3 rounded-2xl border-2 border-orange-600 shadow-[0_5px_0_#c2410c] flex items-center justify-center">
+        ▼
+      </button>
+      <button id="ctrl-right" type="button" aria-label="みぎ"
+        class="btn-3d bg-orange-400 hover:bg-orange-500 text-white text-2xl sm:text-3xl font-extrabold py-2.5 sm:py-3 rounded-2xl border-2 border-orange-600 shadow-[0_5px_0_#c2410c] flex items-center justify-center">
+        ▶
+      </button>
+    </footer>
+  </div>
+
+  <!-- ================= 2. ゴール後の結果画面（改ページ） ================= -->
+  <div id="result-screen" class="hidden w-full max-w-lg my-auto bg-white/95 rounded-[2.5rem] p-6 sm:p-8 shadow-2xl border-4 border-amber-400 flex flex-col items-center text-center gap-4 sm:gap-5 speech-pop">
+    <div class="flex items-center justify-center gap-3 text-5xl sm:text-6xl float-anim">
+      <span>🎉</span>
+      <span>🐭</span>
+      <span>🧀</span>
+      <span>🎉</span>
+    </div>
+
+    <div class="bg-gradient-to-r from-amber-100 via-yellow-100 to-amber-100 border-2 border-amber-300 rounded-3xl p-4 sm:p-5 w-full shadow-inner">
+      <p class="text-2xl sm:text-3xl font-extrabold text-pink-600 tracking-wide mb-2">
+        Good job!
+      </p>
+      <p id="result-english-text" class="text-xl sm:text-2xl font-extrabold text-amber-900 leading-snug">
+        Elapsed time, 0.0 seconds!
+      </p>
+      <p id="result-japanese-sub" class="text-xs sm:text-sm font-bold text-amber-700 mt-2">
+        （グッドジョブ、イラップストタイム、0.0 セカンズ！）
+      </p>
+    </div>
+
+    <div id="result-cookie-badge" class="hidden bg-orange-100 border-2 border-orange-300 text-orange-800 font-extrabold text-sm sm:text-base px-4 py-1.5 rounded-full">
+      🍪 とちゅうの クッキーも パクッと たべたよ！
+    </div>
+
+    <button id="btn-replay-voice" type="button"
+      class="btn-3d bg-pink-400 hover:bg-pink-500 text-white font-extrabold text-base sm:text-lg px-6 py-2.5 rounded-full border-2 border-pink-600 shadow-[0_4px_0_#db2777] flex items-center gap-2">
+      <span>🔊</span>
+      <span>もういちど きく</span>
+    </button>
+
+    <div class="w-full pt-2 border-t-2 border-amber-200 flex flex-col gap-2">
+      <p class="text-sm font-extrabold text-amber-800">つぎは どの コースで あそぶ？</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button id="again-A" type="button"
+          class="btn-3d bg-emerald-400 hover:bg-emerald-500 text-white font-extrabold text-sm sm:text-base py-3 rounded-2xl border-2 border-emerald-600 shadow-[0_4px_0_#059669]">
+          A：やさしい
+        </button>
+        <button id="again-B" type="button"
+          class="btn-3d bg-amber-400 hover:bg-amber-500 text-white font-extrabold text-sm sm:text-base py-3 rounded-2xl border-2 border-amber-600 shadow-[0_4px_0_#d97706]">
+          B：ふつう
+        </button>
+        <button id="again-C" type="button"
+          class="btn-3d bg-rose-400 hover:bg-rose-500 text-white font-extrabold text-sm sm:text-base py-3 rounded-2xl border-2 border-rose-600 shadow-[0_4px_0_#e11d48]">
+          C：むずかしい
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 3. エクスポート画面 ================= -->
+  <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 border-4 border-indigo-400 shadow-2xl flex flex-col gap-3 speech-pop">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg sm:text-xl font-extrabold text-indigo-900 flex items-center gap-2">
+          <span>💾</span>
+          <span>ゲームを エクスポート</span>
+        </h2>
+        <button id="btn-close-export" type="button" class="text-gray-500 hover:text-gray-800 font-extrabold text-xl px-2">✕</button>
+      </div>
+      <p class="text-xs sm:text-sm font-bold text-gray-700 leading-relaxed">
+        このめいろゲームを 1つのHTMLファイル（<code class="bg-indigo-50 px-1.5 py-0.5 rounded text-indigo-700">mouse_cheese_maze.html</code>）として ほぞん できます。
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-2 mt-1">
+        <button id="btn-download-html" type="button"
+          class="btn-3d flex-1 bg-indigo-500 hover:bg-indigo-600 text-white font-extrabold text-sm py-3 px-3 rounded-2xl border-2 border-indigo-700 shadow-[0_4px_0_#3730a3]">
+          📥 HTMLを ダウンロード
+        </button>
+        <button id="btn-copy-html" type="button"
+          class="btn-3d flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm py-3 px-3 rounded-2xl border-2 border-emerald-700 shadow-[0_4px_0_#047857]">
+          📋 コードを コピー
+        </button>
+      </div>
+
+      <button id="btn-open-new-tab" type="button"
+        class="btn-3d w-full bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-sm py-2.5 px-4 rounded-2xl border-2 border-amber-600 shadow-[0_4px_0_#d97706]">
+        🪟 あたらしいタブで ひらく（ほぞん用）
+      </button>
+
+      <textarea id="export-code-box" readonly rows="4"
+        class="w-full text-[11px] font-mono bg-gray-50 border-2 border-gray-200 rounded-xl p-2 text-gray-600 focus:outline-none"></textarea>
+
+      <p id="export-status-msg" class="text-xs font-extrabold text-center text-indigo-600 min-h-[1.25rem]"></p>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // =========================================================================
+      // 1. DOM要素と状態管理
+      // =========================================================================
+      const canvas = document.getElementById('maze-canvas');
+      const ctx = canvas.getContext('2d');
+
+      const DIFFICULTY_MAP = {
+        A: { rows: 15, cols: 15, hasCookie: false },
+        B: { rows: 21, cols: 21, hasCookie: true },
+        C: { rows: 27, cols: 27, hasCookie: true }
+      };
+
+      let currentDifficulty = 'A';
+      let rows = 15;
+      let cols = 15;
+      let grid = [];
+
+      let player = { r: 1, c: 1 };
+      let renderPos = { r: 1, c: 1 };
+      let goal = { r: 13, c: 13 };
+      let cookie = null;
+      let visitedCells = new Set();
+
+      let isGameRunning = false;
+      let isGoalCompleted = false;
+      let startTimeMs = 0;
+      let elapsedSec = 0;
+      let timerId = null;
+
+      let soundOn = true;
+      let audioCtx = null;
+      let audioUnlocked = false;
+      let speechUnlocked = false;
+      let selectedEnVoice = null;
+
+      let flowGeneration = 0;
+      let pendingTimers = [];
+      let particles = [];
+      let finalElapsedSentence = 'Elapsed time, 0.0 seconds!';
+
+      function addFlowTimer(fn, delayMs) {
+        const id = setTimeout(() => {
+          pendingTimers = pendingTimers.filter(t => t !== id);
+          fn();
+        }, delayMs);
+        pendingTimers.push(id);
+        return id;
+      }
+
+      function clearFlowTimers() {
+        while (pendingTimers.length > 0) {
+          clearTimeout(pendingTimers.pop());
+        }
+      }
+
+      // =========================================================================
+      // 2. 音声ロック解除 ＆ 効果音（チューチュー）・英語音声
+      // =========================================================================
+      function pickEnglishVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices();
+        if (!voices || voices.length === 0) return null;
+        selectedEnVoice =
+          voices.find(v => v.lang === 'en-US' && /Google|Samantha|Alex|Daniel|Aria|Jenny|Microsoft/i.test(v.name)) ||
+          voices.find(v => v.lang === 'en-US') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('en')) ||
+          null;
+        return selectedEnVoice;
+      }
+
+      if ('speechSynthesis' in window) {
+        pickEnglishVoice();
+        window.speechSynthesis.onvoiceschanged = pickEnglishVoice;
+      }
+
+      function unlockAudioEngines() {
+        try {
+          if (!audioCtx) {
+            const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtxClass) audioCtx = new AudioCtxClass();
+          }
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+          if (audioCtx && !audioUnlocked) {
+            const silentBuf = audioCtx.createBuffer(1, 1, 22050);
+            const src = audioCtx.createBufferSource();
+            src.buffer = silentBuf;
+            src.connect(audioCtx.destination);
+            src.start(0);
+            audioUnlocked = true;
+          }
+        } catch (e) {}
+
+        try {
+          if ('speechSynthesis' in window) {
+            if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+            if (!speechUnlocked) {
+              pickEnglishVoice();
+              speechUnlocked = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      // リアルなネズミの「チュー、チュー！」鳴き声（Web Audio + WAVオーディオの確実なデュアル再生）
+      let cachedSqueakWavDataUri = null;
+      function buildSqueakWavDataUri() {
+        if (cachedSqueakWavDataUri) return cachedSqueakWavDataUri;
+        const sampleRate = 22050;
+        const duration = 0.62;
+        const numSamples = Math.floor(sampleRate * duration);
+        const buffer = new ArrayBuffer(44 + numSamples * 2);
+        const view = new DataView(buffer);
+
+        const writeStr = (offset, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        };
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + numSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, 'data');
+        view.setUint32(40, numSamples * 2, true);
+
+        const squeaks = [
+          { start: 0.01, dur: 0.24, f0: 880, fPeak: 1760, f1: 1020 },
+          { start: 0.30, dur: 0.27, f0: 940, fPeak: 1880, f1: 1080 }
+        ];
+
+        let phase1 = 0;
+        let phase2 = 0;
+        for (let i = 0; i < numSamples; i++) {
+          const t = i / sampleRate;
+          let sample = 0;
+          for (const s of squeaks) {
+            if (t >= s.start && t <= s.start + s.dur) {
+              const u = (t - s.start) / s.dur;
+              const freq = u < 0.35
+                ? s.f0 + (s.fPeak - s.f0) * (u / 0.35)
+                : s.fPeak + (s.f1 - s.fPeak) * ((u - 0.35) / 0.65);
+              const env = Math.sin(Math.PI * Math.pow(u, 0.65));
+              phase1 += (2 * Math.PI * freq) / sampleRate;
+              phase2 += (2 * Math.PI * freq * 1.5) / sampleRate;
+              sample += (Math.sin(phase1) * 0.7 + Math.sin(phase2) * 0.3) * env * 0.95;
+            }
+          }
+          const clamped = Math.max(-1, Math.min(1, sample));
+          view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7FFF, true);
+        }
+
+        const bytes = new Uint8Array(buffer);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        cachedSqueakWavDataUri = 'data:audio/wav;base64,' + btoa(binary);
+        return cachedSqueakWavDataUri;
+      }
+
+      let squeakAudioEl = null;
+      function playMouseSqueak() {
+        if (!soundOn) return;
+        unlockAudioEngines();
+
+        // 1. 事前ロード済みのHTML5 Audio要素で即座に再生
+        try {
+          if (!squeakAudioEl) {
+            squeakAudioEl = new Audio(buildSqueakWavDataUri());
+          }
+          squeakAudioEl.pause();
+          squeakAudioEl.currentTime = 0;
+          squeakAudioEl.volume = 1.0;
+          squeakAudioEl.play().catch(() => {});
+        } catch (e) {}
+
+        // 2. Web Audio API でもクリアな高音「チュー、チュー！」を同時発音
+        if (!audioCtx) return;
+        const triggerSqueak = () => {
+          try {
+            const now = audioCtx.currentTime;
+            const squeaks = [
+              { offset: 0.00, dur: 0.24, f0: 880, fPeak: 1760, f1: 1020 },
+              { offset: 0.29, dur: 0.27, f0: 940, fPeak: 1880, f1: 1080 }
+            ];
+
+            squeaks.forEach(s => {
+              const t0 = now + s.offset;
+              const tPeak = t0 + s.dur * 0.35;
+              const t1 = t0 + s.dur;
+
+              const oscMain = audioCtx.createOscillator();
+              const gain = audioCtx.createGain();
+
+              oscMain.type = 'sine';
+              oscMain.frequency.setValueAtTime(s.f0, t0);
+              oscMain.frequency.linearRampToValueAtTime(s.fPeak, tPeak);
+              oscMain.frequency.linearRampToValueAtTime(s.f1, t1);
+
+              gain.gain.setValueAtTime(0.001, t0);
+              gain.gain.linearRampToValueAtTime(0.65, t0 + 0.04);
+              gain.gain.setValueAtTime(0.65, t1 - 0.05);
+              gain.gain.linearRampToValueAtTime(0.001, t1);
+
+              oscMain.connect(gain);
+              gain.connect(audioCtx.destination);
+
+              oscMain.start(t0);
+              oscMain.stop(t1 + 0.02);
+            });
+          } catch (e) {}
+        };
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(triggerSqueak).catch(() => {});
+        } else {
+          triggerSqueak();
+        }
+      }
+
+      // 移動時の軽い足音
+      function playStepBeep() {
+        if (!soundOn || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.04);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        } catch (e) {}
+      }
+
+      // クッキー通過時のキラキラ音
+      function playCookieChime() {
+        if (!soundOn || !audioCtx) return;
+        try {
+          const now = audioCtx.currentTime;
+          [587.33, 783.99, 1046.5].forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.07);
+            gain.gain.linearRampToValueAtTime(0.22, now + idx * 0.07 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.25);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.28);
+          });
+        } catch (e) {}
+      }
+
+      // 英語発音（確実に喋らせる＋完了コールバック付き）
+      let activeUtterance = null;
+      function speakEnglishPhrase(text, onFinished) {
+        if (!soundOn || !('speechSynthesis' in window)) {
+          if (typeof onFinished === 'function') setTimeout(onFinished, 800);
+          return;
+        }
+
+        const synth = window.speechSynthesis;
+        if (synth.paused) synth.resume();
+
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'en-US';
+        utter.rate = 0.92;
+        utter.pitch = 1.08;
+        utter.volume = 1.0;
+
+        const voice = selectedEnVoice || pickEnglishVoice();
+        if (voice) utter.voice = voice;
+
+        let doneCalled = false;
+        const finishOnce = () => {
+          if (doneCalled) return;
+          doneCalled = true;
+          if (typeof onFinished === 'function') onFinished();
+        };
+
+        // onendが発火しない環境用の安全タイマー
+        const fallbackMs = Math.max(1200, text.length * 85 + 500);
+        const safetyTimer = setTimeout(finishOnce, fallbackMs);
+
+        utter.onend = () => {
+          clearTimeout(safetyTimer);
+          finishOnce();
+        };
+        utter.onerror = () => {
+          clearTimeout(safetyTimer);
+          finishOnce();
+        };
+
+        activeUtterance = utter;
+        try {
+          if (synth.speaking) {
+            synth.cancel();
+            setTimeout(() => {
+              synth.speak(utter);
+            }, 60);
+          } else {
+            synth.speak(utter);
+          }
+        } catch (e) {
+          clearTimeout(safetyTimer);
+          finishOnce();
+        }
+      }
+
+      // 結果画面での音声：「Good job!」→ 1秒インターバル →「Elapsed time, 〇〇 seconds!」
+      function playResultVoiceSequence() {
+        clearFlowTimers();
+        const gen = ++flowGeneration;
+
+        speakEnglishPhrase('Good job!', () => {
+          if (gen !== flowGeneration) return;
+          addFlowTimer(() => {
+            if (gen !== flowGeneration) return;
+            speakEnglishPhrase(finalElapsedSentence);
+          }, 1000);
+        });
+      }
+
+      let bubbleTimeout = null;
+      function showBubble(text) {
+        const bubble = document.getElementById('speech-bubble');
+        const label = document.getElementById('speech-text');
+        label.textContent = text;
+        bubble.classList.remove('hidden', 'speech-pop');
+        void bubble.offsetWidth;
+        bubble.classList.add('speech-pop');
+
+        if (bubbleTimeout) clearTimeout(bubbleTimeout);
+        bubbleTimeout = setTimeout(() => {
+          bubble.classList.add('hidden');
+        }, 2500);
+      }
+
+      // =========================================================================
+      // 3. 迷路生成 ＆ 経路探索（BFS）
+      // =========================================================================
+      function buildMazeGrid(rCount, cCount) {
+        const m = Array.from({ length: rCount }, () => Array(cCount).fill(1));
+
+        function carve(r, c) {
+          m[r][c] = 0;
+          const dirs = [[-2, 0], [2, 0], [0, -2], [0, 2]];
+          for (let i = dirs.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [dirs[i], dirs[j]] = [dirs[j], dirs[i]];
+          }
+          for (const [dr, dc] of dirs) {
+            const nr = r + dr;
+            const nc = c + dc;
+            if (nr > 0 && nr < rCount - 1 && nc > 0 && nc < cCount - 1 && m[nr][nc] === 1) {
+              m[r + dr / 2][c + dc / 2] = 0;
+              carve(nr, nc);
+            }
+          }
+        }
+
+        carve(1, 1);
+        return m;
+      }
+
+      function findShortestPath(start, end) {
+        const queue = [[start]];
+        const seen = new Set([`${start.r},${start.c}`]);
+        const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+        while (queue.length > 0) {
+          const path = queue.shift();
+          const tail = path[path.length - 1];
+          if (tail.r === end.r && tail.c === end.c) return path;
+
+          for (const [dr, dc] of dirs) {
+            const nr = tail.r + dr;
+            const nc = tail.c + dc;
+            const key = `${nr},${nc}`;
+            if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] === 0 && !seen.has(key)) {
+              seen.add(key);
+              queue.push([...path, { r: nr, c: nc }]);
+            }
+          }
+        }
+        return [];
+      }
+
+      // =========================================================================
+      // 4. ゲーム進行 ＆ タイマー ＆ 難易度切り替え
+      // =========================================================================
+      function refreshDifficultyButtons() {
+        const themes = {
+          A: {
+            on: 'btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-emerald-400 text-white border-emerald-600 shadow-[0_4px_0_#059669] scale-105',
+            off: 'btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-emerald-100 text-emerald-800 border-emerald-300 shadow-[0_4px_0_#6ee7b7]'
+          },
+          B: {
+            on: 'btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-amber-400 text-white border-amber-600 shadow-[0_4px_0_#d97706] scale-105',
+            off: 'btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-amber-100 text-amber-800 border-amber-300 shadow-[0_4px_0_#fcd34d]'
+          },
+          C: {
+            on: 'btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-rose-400 text-white border-rose-600 shadow-[0_4px_0_#e11d48] scale-105',
+            off: 'btn-3d flex-1 sm:flex-initial px-3 sm:px-4 py-2 rounded-2xl font-extrabold text-sm sm:text-base border-2 bg-rose-100 text-rose-800 border-rose-300 shadow-[0_4px_0_#fda4af]'
+          }
+        };
+
+        ['A', 'B', 'C'].forEach(level => {
+          const el = document.getElementById(`diff-${level}`);
+          if (el) el.className = (currentDifficulty === level) ? themes[level].on : themes[level].off;
+        });
+      }
+
+      function updateTimerText(sec) {
+        const whole = Math.floor(sec);
+        const mm = String(Math.floor(whole / 60)).padStart(2, '0');
+        const ss = String(whole % 60).padStart(2, '0');
+        document.getElementById('timer-display').textContent = `${mm}:${ss}`;
+      }
+
+      function startTimer() {
+        if (isGameRunning || isGoalCompleted) return;
+        isGameRunning = true;
+        startTimeMs = performance.now();
+        timerId = setInterval(() => {
+          if (!isGameRunning) return;
+          elapsedSec = (performance.now() - startTimeMs) / 1000;
+          updateTimerText(elapsedSec);
+        }, 100);
+      }
+
+      function stopTimer() {
+        isGameRunning = false;
+        if (timerId) {
+          clearInterval(timerId);
+          timerId = null;
+        }
+        if (startTimeMs > 0) {
+          elapsedSec = (performance.now() - startTimeMs) / 1000;
+        }
+        updateTimerText(elapsedSec);
+      }
+
+      function initNewMaze(level = currentDifficulty) {
+        currentDifficulty = level;
+        refreshDifficultyButtons();
+
+        clearFlowTimers();
+        flowGeneration++;
+        stopTimer();
+
+        isGameRunning = false;
+        isGoalCompleted = false;
+        startTimeMs = 0;
+        elapsedSec = 0;
+        updateTimerText(0);
+        particles = [];
+        document.getElementById('speech-bubble').classList.add('hidden');
+
+        const cfg = DIFFICULTY_MAP[currentDifficulty];
+        rows = cfg.rows;
+        cols = cfg.cols;
+        grid = buildMazeGrid(rows, cols);
+
+        player = { r: 1, c: 1 };
+        renderPos = { r: 1, c: 1 };
+        goal = { r: rows - 2, c: cols - 2 };
+        visitedCells = new Set(['1,1']);
+
+        if (cfg.hasCookie) {
+          const path = findShortestPath(player, goal);
+          if (path.length > 4) {
+            const mid = path[Math.floor(path.length / 2)];
+            cookie = { r: mid.r, c: mid.c, eaten: false };
+          } else {
+            cookie = null;
+          }
+          document.getElementById('guide-hint').textContent = '🍪 まんなかの クッキーを たべてから チーズ🧀へ すすもう！';
+        } else {
+          cookie = null;
+          document.getElementById('guide-hint').textContent = '🐭 ゆびで なぞるか、したの ボタンで チーズ🧀へ すすもう！';
+        }
+
+        resizeCanvas();
+        renderMaze();
+      }
+
+      function createSparkles(r, c, palette) {
+        const cellW = canvas.width / cols;
+        const cx = (c + 0.5) * cellW;
+        const cy = (r + 0.5) * cellW;
+        for (let i = 0; i < 24; i++) {
+          const ang = (Math.PI * 2 * i) / 24 + Math.random() * 0.25;
+          const spd = 1.6 + Math.random() * 3.2;
+          particles.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            size: 3 + Math.random() * 3.5,
+            color: palette[i % palette.length],
+            life: 1.0
+          });
+        }
+      }
+
+      function stepPlayer(dr, dc) {
+        if (isGoalCompleted) return;
+        unlockAudioEngines();
+
+        const nr = player.r + dr;
+        const nc = player.c + dc;
+        if (nr < 0 || nr >= rows || nc < 0 || nc >= cols) return;
+        if (grid[nr][nc] === 1) return;
+
+        startTimer();
+
+        player.r = nr;
+        player.c = nc;
+        visitedCells.add(`${nr},${nc}`);
+
+        const reachedGoal = (player.r === goal.r && player.c === goal.c);
+        if (!reachedGoal) {
+          playStepBeep();
+        }
+
+        // 途中のクッキー判定
+        if (cookie && !cookie.eaten && player.r === cookie.r && player.c === cookie.c) {
+          cookie.eaten = true;
+          playCookieChime();
+          createSparkles(cookie.r, cookie.c, ['#fb923c', '#facc15', '#f472b6', '#38bdf8']);
+          showBubble('🍪 Good cookie!');
+          speakEnglishPhrase('Good cookie!');
+        }
+
+        // ゴール判定
+        if (reachedGoal) {
+          onGoalArrived();
+        }
+      }
+
+      function onGoalArrived() {
+        isGoalCompleted = true;
+        stopTimer();
+        clearFlowTimers();
+        const gen = ++flowGeneration;
+
+        createSparkles(goal.r, goal.c, ['#facc15', '#fb7185', '#34d399', '#60a5fa', '#c084fc']);
+
+        const secText = Math.max(0.1, elapsedSec).toFixed(1);
+        finalElapsedSentence = `Elapsed time, ${secText} seconds!`;
+
+        // 1. リアルに「チュー、チュー！」と鳴く
+        playMouseSqueak();
+        showBubble('🐭 チュー、チュー！');
+
+        // 2. 「Good taste!」は喋らず、鳴き声の後に1秒インターバルで結果画面へ
+        addFlowTimer(() => {
+          if (gen !== flowGeneration) return;
+          openResultPage(secText);
+        }, 1450);
+      }
+
+      function openResultPage(secText) {
+        document.getElementById('result-english-text').textContent = `Elapsed time, ${secText} seconds!`;
+        document.getElementById('result-japanese-sub').textContent = `（グッドジョブ、イラップストタイム、${secText} セカンズ！）`;
+
+        const cookieBadge = document.getElementById('result-cookie-badge');
+        if (cookie && cookie.eaten) {
+          cookieBadge.classList.remove('hidden');
+        } else {
+          cookieBadge.classList.add('hidden');
+        }
+
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+
+        // 結果画面：「Good job!」→ 1秒インターバル →「Elapsed time, 〇〇 seconds!」
+        playResultVoiceSequence();
+      }
+
+      // =========================================================================
+      // 5. キャンバス描画
+      // =========================================================================
+      function resizeCanvas() {
+        const wrapper = document.getElementById('canvas-wrapper');
+        if (!wrapper) return;
+        const w = wrapper.clientWidth || 360;
+        const size = Math.max(260, Math.floor(w - 16));
+        canvas.width = size;
+        canvas.height = size;
+      }
+
+      function renderMaze() {
+        if (!grid || grid.length === 0) return;
+        const w = canvas.width;
+        const h = canvas.height;
+        const cw = w / cols;
+        const ch = h / rows;
+
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#fffbeb';
+        ctx.fillRect(0, 0, w, h);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (grid[r][c] === 1) {
+              ctx.fillStyle = '#d97706';
+              ctx.fillRect(c * cw, r * ch, cw + 0.6, ch + 0.6);
+            } else if (visitedCells.has(`${r},${c}`)) {
+              ctx.fillStyle = '#fef08a';
+              ctx.fillRect(c * cw + cw * 0.16, r * ch + ch * 0.16, cw * 0.68, ch * 0.68);
+            }
+          }
+        }
+
+        // スタート地点の緑丸
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.35)';
+        ctx.beginPath();
+        ctx.arc(1.5 * cw, 1.5 * ch, cw * 0.38, 0, Math.PI * 2);
+        ctx.fill();
+
+        // クッキー
+        if (cookie && !cookie.eaten) {
+          const cx = (cookie.c + 0.5) * cw;
+          const cy = (cookie.r + 0.5) * ch;
+          const scale = 1 + Math.sin(performance.now() / 220) * 0.1;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(scale, scale);
+          ctx.font = `${Math.floor(cw * 0.85)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🍪', 0, 1);
+          ctx.restore();
+        }
+
+        // ゴールのチーズ
+        {
+          const gx = (goal.c + 0.5) * cw;
+          const gy = (goal.r + 0.5) * ch;
+          const bob = Math.sin(performance.now() / 200) * (ch * 0.08);
+          ctx.save();
+          ctx.translate(gx, gy + bob);
+          ctx.font = `${Math.floor(cw * 0.92)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🧀', 0, 1);
+          ctx.restore();
+        }
+
+        // ネズミ（スムーズ移動補間）
+        renderPos.r += (player.r - renderPos.r) * 0.4;
+        renderPos.c += (player.c - renderPos.c) * 0.4;
+        {
+          const px = (renderPos.c + 0.5) * cw;
+          const py = (renderPos.r + 0.5) * ch;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.font = `${Math.floor(cw * 0.95)}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('🐭', 0, 1);
+          ctx.restore();
+        }
+
+        // キラキラエフェクト
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.025;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function animationLoop() {
+        renderMaze();
+        requestAnimationFrame(animationLoop);
+      }
+
+      // =========================================================================
+      // 6. UIボタン・タッチ・キーボード操作のバインド
+      // =========================================================================
+      function dismissStartOverlay() {
+        const overlay = document.getElementById('start-overlay');
+        if (overlay && !overlay.classList.contains('hidden')) {
+          overlay.classList.add('hidden');
+        }
+      }
+
+      document.getElementById('btn-start-play').addEventListener('click', () => {
+        unlockAudioEngines();
+        dismissStartOverlay();
+        playMouseSqueak();
+        showBubble("🐭 Let's go!");
+        speakEnglishPhrase("Let's go!");
+      });
+
+      ['touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'].forEach(evt => {
+        document.addEventListener(evt, unlockAudioEngines, { passive: true });
+      });
+
+      document.getElementById('btn-test-squeak').addEventListener('click', () => {
+        dismissStartOverlay();
+        playMouseSqueak();
+        showBubble('🐭 Squeak, squeak!');
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+        soundOn = !soundOn;
+        unlockAudioEngines();
+        const btn = document.getElementById('btn-sound-toggle');
+        if (soundOn) {
+          btn.textContent = '🔊 おと ON';
+          btn.className = 'btn-3d bg-amber-100 hover:bg-amber-200 text-amber-900 font-extrabold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-full border-2 border-amber-300 shadow-[0_3px_0_#fcd34d]';
+          showBubble('🔊 Sound ON!');
+          speakEnglishPhrase('Sound on!');
+        } else {
+          btn.textContent = '🔇 おと OFF';
+          btn.className = 'btn-3d bg-gray-200 hover:bg-gray-300 text-gray-700 font-extrabold text-xs sm:text-sm px-2.5 sm:px-3 py-1.5 rounded-full border-2 border-gray-400 shadow-[0_3px_0_#9ca3af]';
+          clearFlowTimers();
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+      });
+
+      ['A', 'B', 'C'].forEach(level => {
+        document.getElementById(`diff-${level}`).addEventListener('click', () => {
+          unlockAudioEngines();
+          initNewMaze(level);
+        });
+
+        document.getElementById(`again-${level}`).addEventListener('click', () => {
+          unlockAudioEngines();
+          clearFlowTimers();
+          flowGeneration++;
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+          document.getElementById('result-screen').classList.add('hidden');
+          document.getElementById('game-screen').classList.remove('hidden');
+          initNewMaze(level);
+        });
+      });
+
+      document.getElementById('btn-new-maze').addEventListener('click', () => {
+        unlockAudioEngines();
+        initNewMaze(currentDifficulty);
+      });
+
+      document.getElementById('btn-replay-voice').addEventListener('click', () => {
+        unlockAudioEngines();
+        playResultVoiceSequence();
+      });
+
+      // 十字ボタン
+      document.getElementById('ctrl-up').addEventListener('click', () => { dismissStartOverlay(); stepPlayer(-1, 0); });
+      document.getElementById('ctrl-down').addEventListener('click', () => { dismissStartOverlay(); stepPlayer(1, 0); });
+      document.getElementById('ctrl-left').addEventListener('click', () => { dismissStartOverlay(); stepPlayer(0, -1); });
+      document.getElementById('ctrl-right').addEventListener('click', () => { dismissStartOverlay(); stepPlayer(0, 1); });
+
+      // キーボード矢印キー / WASD
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+          e.preventDefault();
+          dismissStartOverlay();
+          stepPlayer(-1, 0);
+        } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          dismissStartOverlay();
+          stepPlayer(1, 0);
+        } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          e.preventDefault();
+          dismissStartOverlay();
+          stepPlayer(0, -1);
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          dismissStartOverlay();
+          stepPlayer(0, 1);
+        }
+      });
+
+      // キャンバスの指なぞり＆タップ移動
+      let isDragging = false;
+      function guideMouseTowardPointer(clientX, clientY) {
+        if (isGoalCompleted) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const targetC = Math.floor((x / rect.width) * cols);
+        const targetR = Math.floor((y / rect.height) * rows);
+
+        if (targetR < 0 || targetR >= rows || targetC < 0 || targetC >= cols) return;
+        if (targetR === player.r && targetC === player.c) return;
+
+        // 隣接マスなら1歩移動
+        const dr = targetR - player.r;
+        const dc = targetC - player.c;
+        if (Math.abs(dr) + Math.abs(dc) === 1 && grid[targetR][targetC] === 0) {
+          stepPlayer(dr, dc);
+          return;
+        }
+
+        // 離れた通路をタップした場合は、2歩先までのみ反応（3歩先以上は反応しない）
+        if (grid[targetR][targetC] === 0) {
+          const path = findShortestPath(player, { r: targetR, c: targetC });
+          const dist = path.length - 1;
+          if (dist >= 1 && dist <= 2) {
+            for (let i = 1; i <= dist; i++) {
+              if (isGoalCompleted) break;
+              stepPlayer(path[i].r - player.r, path[i].c - player.c);
+            }
+          }
+        }
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        isDragging = true;
+        guideMouseTowardPointer(e.clientX, e.clientY);
+      });
+      canvas.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        guideMouseTowardPointer(e.clientX, e.clientY);
+      });
+      window.addEventListener('pointerup', () => {
+        isDragging = false;
+      });
+
+      // =========================================================================
+      // 7. エクスポート機能（クリーンなHTML生成 ＆ 複数保存手段）
+      // =========================================================================
+      function getHtmlDocumentString() {
+        const clone = document.documentElement.cloneNode(true);
+        const modal = clone.querySelector('#export-modal');
+        if (modal) modal.classList.add('hidden');
+        const startOverlay = clone.querySelector('#start-overlay');
+        if (startOverlay) startOverlay.classList.remove('hidden');
+        const bubble = clone.querySelector('#speech-bubble');
+        if (bubble) bubble.classList.add('hidden');
+        const gameScreen = clone.querySelector('#game-screen');
+        if (gameScreen) gameScreen.classList.remove('hidden');
+        const resultScreen = clone.querySelector('#result-screen');
+        if (resultScreen) resultScreen.classList.add('hidden');
+        const codeBox = clone.querySelector('#export-code-box');
+        if (codeBox) codeBox.textContent = '';
+        const statusMsg = clone.querySelector('#export-status-msg');
+        if (statusMsg) statusMsg.textContent = '';
+
+        return '<!DOCTYPE html>\n' + clone.outerHTML;
+      }
+
+      function downloadAsHtmlFile() {
+        const msg = document.getElementById('export-status-msg');
+        const htmlStr = getHtmlDocumentString();
+        try {
+          const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'mouse_cheese_maze.html';
+          link.rel = 'noopener';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+          setTimeout(() => URL.revokeObjectURL(url), 3000);
+          msg.textContent = '✅ mouse_cheese_maze.html をダウンロードしました！（反応しない場合は下の「あたらしいタブ」か「コピー」をお試しください）';
+        } catch (e) {
+          try {
+            const dataUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(htmlStr);
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = 'mouse_cheese_maze.html';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            msg.textContent = '✅ mouse_cheese_maze.html の保存を実行しました！';
+          } catch (err2) {
+            msg.textContent = '⚠️ 「コードを コピー」または「あたらしいタブで ひらく」から保存してください。';
+          }
+        }
+      }
+
+      document.getElementById('btn-export').addEventListener('click', () => {
+        unlockAudioEngines();
+        document.getElementById('export-code-box').value = getHtmlDocumentString();
+        document.getElementById('export-status-msg').textContent = '';
+        document.getElementById('export-modal').classList.remove('hidden');
+        downloadAsHtmlFile();
+      });
+
+      document.getElementById('btn-close-export').addEventListener('click', () => {
+        document.getElementById('export-modal').classList.add('hidden');
+      });
+
+      document.getElementById('btn-download-html').addEventListener('click', downloadAsHtmlFile);
+
+      document.getElementById('btn-open-new-tab').addEventListener('click', () => {
+        const msg = document.getElementById('export-status-msg');
+        try {
+          const blob = new Blob([getHtmlDocumentString()], { type: 'text/html;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const win = window.open(url, '_blank');
+          if (win) {
+            msg.textContent = '🪟 新しいタブで開きました！ブラウザのメニューや Ctrl+S（Command+S）で保存できます。';
+          } else {
+            msg.textContent = '⚠️ ポップアップがブロックされました。「コードを コピー」をお使いください。';
+          }
+        } catch (e) {
+          msg.textContent = '⚠️ 「コードを コピー」ボタンをお使いください。';
+        }
+      });
+
+      document.getElementById('btn-copy-html').addEventListener('click', () => {
+        const box = document.getElementById('export-code-box');
+        const msg = document.getElementById('export-status-msg');
+        box.focus();
+        box.select();
+        box.setSelectionRange(0, box.value.length);
+        try {
+          const ok = document.execCommand('copy');
+          msg.textContent = ok
+            ? '📋 HTMLコードをクリップボードにコピーしました！メモ帳などに貼り付けて .html で保存できます。'
+            : '⚠️ 枠内のコードを長押し・全選択してコピーしてください。';
+        } catch (e) {
+          msg.textContent = '⚠️ 枠内のテキストを選択してコピーしてください。';
+        }
+      });
+
+      // =========================================================================
+      // 8. アプリ起動
+      // =========================================================================
+      window.addEventListener('resize', () => {
+        resizeCanvas();
+        renderMaze();
+      });
+
+      pickEnglishVoice();
+      initNewMaze('A');
+      animationLoop();
+    })();
+  </script>
+</body>
+</html>
